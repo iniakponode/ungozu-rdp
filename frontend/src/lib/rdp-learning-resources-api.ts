@@ -1,6 +1,7 @@
 import { apiErrorFromResponse } from './api-errors'
 
 const base = '/api/rdp-learning-resources'
+export const MAX_LEARNING_RESOURCE_BYTES = 15 * 1024 * 1024
 export type LearningResource = {
   id: number; programme_version_id: number; module_id: number; resource_code: string;
   title: string; audience: 'staff' | 'participant'; original_filename: string;

@@ -153,3 +153,47 @@ test('Real-browser full DOCX lifecycle through authenticated BFF and FastAPI', a
     await adminContext.close();await participantContext.close();await forbiddenContext.close()
   }
 })
+
+test('Bulk DOCX uploads keep successful drafts and retry a conflicting document', async ({ page }) => {
+  const existingCode = `bulk-existing-${fixture.marker}`
+  const firstCode = `bulk-first-${fixture.marker}`
+  const secondCode = `bulk-second-${fixture.marker}`
+  await loginAdmin(page)
+  await page.getByLabel('Resource code (unique per version)').fill(existingCode)
+  await page.getByLabel('Document title', { exact: true }).fill('Existing upload for bulk test')
+  await page.getByLabel('DOCX file (maximum 15 MiB)').setInputFiles(fixture.docxInitial)
+  await page.getByRole('button', { name: 'Upload unpublished document' }).click()
+  await expect(resourceCard(page, 'Existing upload for bulk test')).toContainText('Draft')
+
+  const batch = page.getByRole('form', { name: 'Bulk DOCX upload' })
+  await batch.getByLabel('Batch audience').selectOption('staff')
+  await batch.getByLabel('DOCX files (up to 15 MiB each)').setInputFiles([
+    fixture.docxInitial, fixture.docxReplacement,
+  ])
+  const first = batch.getByRole('listitem').filter({ hasText: path.basename(fixture.docxInitial) })
+  const second = batch.getByRole('listitem').filter({ hasText: path.basename(fixture.docxReplacement) })
+  await first.getByLabel('Title', { exact: true }).fill('First bulk document')
+  await first.getByLabel('Resource code').fill(firstCode)
+  await second.getByLabel('Title', { exact: true }).fill('Second bulk document')
+  await second.getByLabel('Resource code').fill(existingCode)
+  await batch.getByRole('button', { name: 'Upload documents as drafts' }).click()
+  await expect(batch.getByRole('status')).toHaveText('1 saved, 1 failed, 0 pending')
+  await expect(first).toContainText('Saved as an unpublished draft')
+  await expect(second).toContainText('Resource code already exists in this version.')
+  await expect(resourceCard(page, 'First bulk document')).toContainText('staff')
+  await expect(resourceCard(page, 'First bulk document')).toContainText('Draft')
+
+  const retryCodes: string[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (request.method() === 'POST' && url.pathname === '/api/rdp-learning-resources/admin/upload') {
+      retryCodes.push(url.searchParams.get('resource_code') ?? '')
+    }
+  })
+  await second.getByLabel('Resource code').fill(secondCode)
+  await batch.getByRole('button', { name: 'Upload remaining documents' }).click()
+  await expect(batch.getByRole('status')).toHaveText('2 saved, 0 failed, 0 pending')
+  await expect(resourceCard(page, 'Second bulk document')).toContainText('Draft')
+  await expect(resourceCard(page, 'Second bulk document')).toContainText('staff')
+  expect(retryCodes).toEqual([secondCode])
+})

@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { userErrorMessage } from '@/lib/api-errors'
+import { BulkLearningResourceUpload } from '@/components/rdp/bulk-learning-resource-upload'
 import { ResourceLifecycleControls } from '@/components/rdp/resource-lifecycle-controls'
 import { fetchBuilder, type BuilderData } from '@/lib/rdp-builder-api'
-import { adminResources, downloadResource, setResourcePublished, uploadResource, type LearningResource } from '@/lib/rdp-learning-resources-api'
+import { adminResources, downloadResource, MAX_LEARNING_RESOURCE_BYTES, setResourcePublished, uploadResource, type LearningResource } from '@/lib/rdp-learning-resources-api'
 
-const MAX = 15 * 1024 * 1024
 export default function LearningResourcesAdminPage() {
   const [builder, setBuilder] = useState<BuilderData | null>(null)
   const [versionId, setVersionId] = useState(0)
@@ -47,7 +47,7 @@ export default function LearningResourcesAdminPage() {
   async function upload(e: React.FormEvent) {
     e.preventDefault()
     if (!file || !effectiveModuleId || !versionId) return
-    if (!/\.docx$/i.test(file.name) || file.size > MAX || file.size === 0) {
+    if (!/\.docx$/i.test(file.name) || file.size > MAX_LEARNING_RESOURCE_BYTES || file.size === 0) {
       setError('Select a nonempty DOCX file no larger than 15 MiB.'); return
     }
     setBusy(true); setError('')
@@ -74,7 +74,7 @@ export default function LearningResourcesAdminPage() {
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-semibold">Protected learning resources</h1><p className="mt-2 text-sm text-muted-foreground">Upload DOCX files to a specific programme version and module. Participant documents remain private until published; staff documents never appear in the participant library.</p></div>
     {error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
-    <Card><CardHeader><CardTitle>Programme version</CardTitle></CardHeader><CardContent><Label htmlFor="resource-version">Select version</Label><select id="resource-version" className="mt-2 w-full rounded-md border bg-background p-2 text-sm" value={versionId} onChange={e => setVersionId(Number(e.target.value))}>{versions.map(v => <option key={v.id} value={v.id}>{v.title} (v{v.version_number})</option>)}</select></CardContent></Card>
+    <Card><CardHeader><CardTitle>Programme version</CardTitle></CardHeader><CardContent><Label htmlFor="resource-version">Select version</Label><select id="resource-version" className="mt-2 w-full rounded-md border bg-background p-2 text-sm" value={versionId} disabled={busy} onChange={e => setVersionId(Number(e.target.value))}>{versions.map(v => <option key={v.id} value={v.id}>{v.title} (v{v.version_number})</option>)}</select></CardContent></Card>
     <Card><CardHeader><CardTitle>Upload DOCX</CardTitle></CardHeader><CardContent><form className="grid gap-4 sm:grid-cols-2" onSubmit={upload}>
       <label className="space-y-1 text-sm"><span>Curriculum module</span><select className="w-full rounded-md border bg-background p-2" value={effectiveModuleId} onChange={e=>setModuleId(Number(e.target.value))} required>{modules.map(m=><option key={m.id} value={m.id}>{m.sequence_number}. {m.title}</option>)}</select></label>
       <div><Label htmlFor="resource-code">Resource code (unique per version)</Label><Input id="resource-code" className="mt-1" required minLength={3} maxLength={100} pattern="[a-z0-9][a-z0-9_-]*" placeholder="module-01-reading" value={code} onChange={e=>setCode(e.target.value)}/></div>
@@ -83,6 +83,8 @@ export default function LearningResourcesAdminPage() {
       <div className="sm:col-span-2"><Label htmlFor="resource-file">DOCX file (maximum 15 MiB)</Label><Input id="resource-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="mt-1" required onChange={e=>setFile(e.target.files?.[0]??null)}/></div>
       <div className="sm:col-span-2"><Button type="submit" disabled={busy || !modules.length || !file}>{busy?'Working…':'Upload unpublished document'}</Button></div>
     </form></CardContent></Card>
+    <BulkLearningResourceUpload key={versionId} versionId={versionId} modules={modules}
+      defaultModuleId={effectiveModuleId} busy={busy} onBusyChange={setBusy} onUploaded={refresh} />
     <Card><CardHeader><CardTitle>Documents in this version ({resources.length})</CardTitle></CardHeader><CardContent className="space-y-3">{resources.length===0 && <p className="text-sm text-muted-foreground">No learning documents have been uploaded for this version.</p>}{resources.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"><div className="min-w-0"><strong className="block break-words">{r.title}</strong><p className="text-xs text-muted-foreground">{r.resource_code} · {r.audience} · {r.is_archived?'Archived':r.is_published?'Published':'Draft'} · revision {r.file_revision} · {(r.size_bytes/1024).toFixed(0)} KiB</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>void download(r)}>Download</Button><Button size="sm" disabled={busy || r.is_archived} onClick={()=>void publish(r)}>{r.is_published?'Unpublish':'Publish'}</Button></div><ResourceLifecycleControls resource={r} modules={modules} onChanged={refresh}/></div>)}</CardContent></Card>
   </div>
 }
