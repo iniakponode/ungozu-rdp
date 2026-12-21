@@ -33,6 +33,24 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 Then create an admin with `backend/scripts/create_admin.py` and run the backend/frontend using the supplied PowerShell scripts.
 
+## Milestone 4 browser acceptance
+
+Start the dedicated `ungozu-rdp-migration-test` Docker container with MariaDB bound to `127.0.0.1:3308`. The runner requires that container, a built frontend, and Chrome. It creates a fresh test schema, applies the M3 and M4 migrations, runs Playwright with synthetic accounts, and removes the test schema when finished. Reports are saved under `.runtime/m4-acceptance/`.
+
+From a Windows PowerShell session in the repository root:
+
+```powershell
+.\.runtime\venv\Scripts\python.exe .\backend\scripts\m4_browser_runner.py
+```
+
+Add `--include-programme-import` to the command to apply the import migration and run the import wizard browser test in the same isolated schema.
+
+## Programme Builder import
+
+In **Admin → Programme Builder → Import programme**, download the template ZIP. Keep the ten CSV files at its root and leave headers in any unused dataset. Enter exactly one programme and one version. Use UTF-8, `YYYY-MM-DD` dates, and integer currency minor units. Reference the parent codes within the bundle and use a unique fee plan code for each instalment schedule.
+
+Preview the ZIP, review any row errors and confirm the import. A successful import saves a draft programme, version and cohorts in one transaction. Uploading the same ZIP again returns the original receipt. The upload limit is 1 MiB compressed, 2 MiB expanded and 2,000 data rows.
+
 ## Production ports
 
 - FastAPI: `127.0.0.1:8010`

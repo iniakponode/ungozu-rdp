@@ -12,11 +12,12 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.schemas.rdp_builder import CriterionIn
 from app.auth.dependencies import get_current_active_admin, get_current_rdp_mentee
 from app.db.session import get_db
 from app.models.rdp import RDPCohort, RDPEnrollment, RDPDevelopmentPlan, RDPMonthlyCheckIn
@@ -30,23 +31,6 @@ router = APIRouter(prefix='/rdp', tags=['completion-certification'])
 Db = Annotated[AsyncSession, Depends(get_db)]
 Admin = Annotated[User, Depends(get_current_active_admin)]
 Participant = Annotated[User, Depends(get_current_rdp_mentee)]
-
-
-class CriterionIn(BaseModel):
-    code: str = Field(min_length=2, max_length=80, pattern=r'^[a-z0-9][a-z0-9_-]*$')
-    title: str = Field(min_length=3, max_length=255)
-    description: str | None = None
-    category: str = Field(default='research', min_length=2, max_length=80)
-    max_score: int = Field(default=100, ge=1, le=1000)
-    pass_score: int = Field(default=60, ge=0, le=1000)
-    required: bool = True
-    sort_order: int = Field(default=0, ge=0)
-
-    @model_validator(mode='after')
-    def valid_scores(self):
-        if self.pass_score > self.max_score:
-            raise ValueError('Passing score cannot exceed maximum score')
-        return self
 
 
 class EvaluationIn(BaseModel):
