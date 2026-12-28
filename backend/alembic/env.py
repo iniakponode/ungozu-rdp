@@ -31,12 +31,12 @@ target_metadata = Base.metadata
 # ── URL helpers ───────────────────────────────────────────────────────────────
 
 def _sync_url() -> str:
-    """Return the synchronous pymysql URL (used for offline mode)."""
-    return settings.DATABASE_URL
+    """Return the synchronous URL (used for offline mode)."""
+    return settings.sync_database_url
 
 
 def _async_url() -> str:
-    """Return the async aiomysql URL (used for online mode)."""
+    """Return the async URL (used for online mode)."""
     return settings.async_database_url
 
 
@@ -75,6 +75,7 @@ async def run_async_migrations() -> None:
         cfg,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=settings.database_connect_args,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

@@ -11,7 +11,8 @@ engine = create_async_engine(
     settings.async_database_url,
     echo=settings.DEBUG,
     pool_pre_ping=True,
-    pool_recycle=3600,
+    pool_recycle=300,
+    connect_args=settings.database_connect_args,
 )
 
 AsyncSessionLocal = async_sessionmaker(

@@ -53,8 +53,38 @@ class Settings(BaseSettings):
         return value
 
     @property
+    def sync_database_url(self) -> str:
+        url = self.DATABASE_URL
+        if url.startswith('postgres://'):
+            return url.replace('postgres://', 'postgresql+psycopg://', 1)
+        if url.startswith('postgresql://'):
+            return url.replace('postgresql://', 'postgresql+psycopg://', 1)
+        if url.startswith('postgresql+asyncpg://'):
+            return url.replace('postgresql+asyncpg://', 'postgresql+psycopg://', 1)
+        if url.startswith('postgresql+psycopg2://'):
+            return url.replace('postgresql+psycopg2://', 'postgresql+psycopg://', 1)
+        if url.startswith('mysql+aiomysql://'):
+            return url.replace('mysql+aiomysql://', 'mysql+pymysql://', 1)
+        return url
+
+    @property
     def async_database_url(self) -> str:
-        return self.DATABASE_URL.replace('mysql+pymysql://', 'mysql+aiomysql://', 1)
+        url = self.DATABASE_URL
+        if url.startswith('postgres://'):
+            return url.replace('postgres://', 'postgresql+psycopg://', 1)
+        if url.startswith('postgresql://'):
+            return url.replace('postgresql://', 'postgresql+psycopg://', 1)
+        if url.startswith('postgresql+psycopg2://'):
+            return url.replace('postgresql+psycopg2://', 'postgresql+psycopg://', 1)
+        if url.startswith('mysql+pymysql://'):
+            return url.replace('mysql+pymysql://', 'mysql+aiomysql://', 1)
+        return url
+
+    @property
+    def database_connect_args(self) -> dict:
+        if self.async_database_url.startswith('postgresql+psycopg://'):
+            return {'prepare_threshold': None}
+        return {}
 
     @model_validator(mode='after')
     def validate_security(self):

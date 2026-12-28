@@ -42,8 +42,12 @@ def root_dir() -> Path:
             raise HTTPException(503, 'Protected storage path contains a symbolic link.')
 
     if os.name == "posix":
-        # Strict Unix permissions on production Linux.
-        if p.stat().st_mode & 0o077:
+        allow_mount_perms = os.environ.get(
+            "RDP_PROTECTED_RESOURCE_ALLOW_MOUNT_PERMS", ""
+        ).strip().lower() in {"1", "true", "yes"}
+        # Strict Unix permissions on production Linux (skip only when explicitly
+        # opted in for Cloud Run GCS FUSE private bucket mounts).
+        if not allow_mount_perms and (p.stat().st_mode & 0o077):
             raise HTTPException(
                 503, "Protected storage permissions are unsafe."
             )
