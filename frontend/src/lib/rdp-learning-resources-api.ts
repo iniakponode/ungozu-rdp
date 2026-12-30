@@ -19,6 +19,12 @@ export async function participantResources(versionId: number) {
   const q = new URLSearchParams({ programme_version_id: String(versionId) })
   return result<LearningResource[]>(await fetch(`${base}/mine?${q}`, { cache: 'no-store' }))
 }
+function resourceMime(file: File) {
+  return /\.pdf$/i.test(file.name)
+    ? 'application/pdf'
+    : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+}
+
 export async function uploadResource(fields: {
   programme_version_id: number; module_id: number; resource_code: string;
   title: string; audience: 'participant' | 'staff'; file: File
@@ -29,7 +35,7 @@ export async function uploadResource(fields: {
     title: fields.title, audience: fields.audience, original_filename: fields.file.name,
   })
   return result<LearningResource>(await fetch(`${base}/admin/upload?${q}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    method: 'POST', headers: { 'Content-Type': resourceMime(fields.file) },
     body: fields.file,
   }))
 }
@@ -78,7 +84,7 @@ export async function replaceResource(id: number, file: File) {
   const query = new URLSearchParams({ original_filename: file.name })
   return result<LearningResource>(await fetch(`${base}/admin/${id}/replace?${query}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    headers: { 'Content-Type': resourceMime(file) },
     body: file,
   }))
 }

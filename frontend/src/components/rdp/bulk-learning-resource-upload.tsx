@@ -30,7 +30,7 @@ type Props = {
 }
 
 function newRow(file: File, id: number, moduleId: number): UploadRow {
-  const stem = file.name.replace(/\.docx$/i, '').trim()
+  const stem = file.name.replace(/\.(pdf|docx)$/i, '').trim()
   const slug = stem.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   return {
@@ -43,9 +43,9 @@ function newRow(file: File, id: number, moduleId: number): UploadRow {
 
 function validationError(row: UploadRow, modules: Module[], duplicate: boolean) {
   const { file, code, title, moduleId } = row
-  if (!/^[^/\\\x00-\x1f]+\.docx$/i.test(file.name) || file.name.length > 255 ||
+  if (!/^[^/\\\x00-\x1f]+\.(pdf|docx)$/i.test(file.name) || file.name.length > 255 ||
       file.size === 0 || file.size > MAX_LEARNING_RESOURCE_BYTES) {
-    return 'Select a nonempty DOCX file no larger than 15 MiB, with a valid filename of at most 255 characters.'
+    return 'Select a nonempty PDF or DOCX file no larger than 15 MiB, with a valid filename of at most 255 characters.'
   }
   if (title.trim().length < 3) return 'Enter a title with at least 3 characters.'
   if (!/^[a-z0-9][a-z0-9_-]{2,99}$/.test(code.trim())) {
@@ -91,7 +91,7 @@ export function BulkLearningResourceUpload({
         }
 
         updateRow(row.id, { status: 'uploading', error: undefined })
-        const filename = row.file.name.replace(/\.docx$/i, '.docx')
+        const filename = row.file.name.replace(/\.pdf$/i, '.pdf').replace(/\.docx$/i, '.docx')
         const file = filename === row.file.name ? row.file : new File([row.file], filename, {
           type: row.file.type, lastModified: row.file.lastModified,
         })
@@ -114,14 +114,14 @@ export function BulkLearningResourceUpload({
 
   return (
     <Card>
-      <CardHeader><CardTitle>Bulk upload DOCX</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Bulk upload PDF / DOCX</CardTitle></CardHeader>
       <CardContent>
         <form onSubmit={uploadBatch} aria-label="Bulk DOCX upload" className="space-y-4">
           <fieldset disabled={busy || !versionId || !modules.length} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="bulk-resource-files">DOCX files (up to 15 MiB each)</Label>
-                <Input id="bulk-resource-files" className="mt-1" type="file" accept=".docx" multiple
+                <Label htmlFor="bulk-resource-files">PDF or DOCX files (up to 15 MiB each)</Label>
+                <Input id="bulk-resource-files" className="mt-1" type="file" accept=".pdf,.docx" multiple
                   onChange={event => {
                     const files = Array.from(event.currentTarget.files ?? [])
                     const additions = files.map(file => newRow(file, ++nextId.current, defaultModuleId))

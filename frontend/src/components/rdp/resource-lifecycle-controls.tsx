@@ -102,10 +102,10 @@ export function ResourceLifecycleControls({ resource, modules, onChanged }: {
     </form>}
 
     {!resource.is_archived && <div className="flex flex-wrap items-end gap-2 rounded-md bg-muted/30 p-3">
-      <div className="min-w-0 flex-1 space-y-1"><Label htmlFor={`doc-replace-${resource.id}`}>Replace DOCX (maximum 15 MiB)</Label>
-        <Input id={`doc-replace-${resource.id}`} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      <div className="min-w-0 flex-1 space-y-1"><Label htmlFor={`doc-replace-${resource.id}`}>Replace PDF or DOCX (maximum 15 MiB)</Label>
+        <Input id={`doc-replace-${resource.id}`} type="file" accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           onChange={e => setReplacement(e.target.files?.[0] ?? null)}/></div>
-      <Button size="sm" disabled={busy || !replacement || !/\.docx$/i.test(replacement.name) || replacement.size === 0 || replacement.size > MAX_FILE_BYTES}
+      <Button size="sm" disabled={busy || !replacement || !/\.(pdf|docx)$/i.test(replacement.name) || replacement.size === 0 || replacement.size > MAX_FILE_BYTES}
         onClick={() => { const file = replacement; if (file) void run(async () => {
           await replaceResource(resource.id, file)
           setReplacement(null)
@@ -123,7 +123,7 @@ export function ResourceLifecycleControls({ resource, modules, onChanged }: {
       {history.versions.length === 0 && <p className="text-sm text-muted-foreground">No previous revisions.</p>}
       {history.versions.map(version => <div key={version.revision_number} className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>v{version.revision_number}: {version.original_filename} ({(version.size_bytes / 1024).toFixed(0)} KiB)</span>
-        <Button size="sm" variant="outline" onClick={() => void downloadRevision(version.revision_number, version.original_filename)}>Download historical DOCX</Button>
+        <Button size="sm" variant="outline" onClick={() => void downloadRevision(version.revision_number, version.original_filename)}>Download historical file</Button>
       </div>)}
       <p className="pt-2 text-sm font-semibold">Audit history</p>
       {history.audit.length === 0 && <p className="text-sm text-muted-foreground">No actions recorded yet.</p>}

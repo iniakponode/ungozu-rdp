@@ -1,4 +1,4 @@
-"""Safe local storage for small DOCX learning materials. No public serving path."""
+"""Safe local storage for small PDF and DOCX learning materials. No public serving path."""
 import hashlib
 import os
 import secrets
@@ -7,6 +7,11 @@ from fastapi import HTTPException
 
 MAX_BYTES = 15 * 1024 * 1024
 MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+MIME_PDF = 'application/pdf'
+
+
+def mime_for_key(key: str) -> str:
+    return MIME_PDF if key.lower().endswith('.pdf') else MIME_DOCX
 
 
 def root_dir() -> Path:
@@ -66,23 +71,34 @@ def root_dir() -> Path:
     return p
 
 
-def create_file(contents: bytes) -> tuple[str, str, int]:
-    if not contents or len(contents) > MAX_BYTES or not contents.startswith(b'PK'):
-        raise HTTPException(422, 'A nonempty DOCX file up to 15 MiB is required.')
-    # Check ZIP structure: Office package, no encrypted or malicious-size entries.
-    import zipfile, io
-    try:
-        with zipfile.ZipFile(io.BytesIO(contents)) as z:
-            names = set(z.namelist())
-            if 'word/document.xml' not in names or '[Content_Types].xml' not in names:
-                raise ValueError('Missing DOCX structure')
-            if len(names) > 2000 or sum(x.file_size for x in z.infolist()) > 100 * 1024 * 1024:
-                raise ValueError('Oversized uncompressed DOCX')
-            if any(x.flag_bits & 1 for x in z.infolist()):
-                raise ValueError('Encrypted ZIP entry')
-    except (zipfile.BadZipFile, ValueError) as exc:
-        raise HTTPException(422, 'Invalid DOCX archive.') from exc
-    key = secrets.token_hex(24) + '.docx'
+def create_file(contents: bytes, original_filename: str = '') -> tuple[str, str, int]:
+    is_pdf = original_filename.lower().endswith('.pdf') or (
+        not original_filename and contents.startswith(b'%PDF-')
+    )
+    if not contents or len(contents) > MAX_BYTES:
+        raise HTTPException(422, 'A nonempty PDF or DOCX file up to 15 MiB is required.')
+    if is_pdf:
+        if not contents.startswith(b'%PDF-') or b'%%EOF' not in contents[-2048:]:
+            raise HTTPException(422, 'Invalid PDF document.')
+        ext = '.pdf'
+    else:
+        if not contents.startswith(b'PK'):
+            raise HTTPException(422, 'A nonempty PDF or DOCX file up to 15 MiB is required.')
+        # Check ZIP structure: Office package, no encrypted or malicious-size entries.
+        import zipfile, io
+        try:
+            with zipfile.ZipFile(io.BytesIO(contents)) as z:
+                names = set(z.namelist())
+                if 'word/document.xml' not in names or '[Content_Types].xml' not in names:
+                    raise ValueError('Missing DOCX structure')
+                if len(names) > 2000 or sum(x.file_size for x in z.infolist()) > 100 * 1024 * 1024:
+                    raise ValueError('Oversized uncompressed DOCX')
+                if any(x.flag_bits & 1 for x in z.infolist()):
+                    raise ValueError('Encrypted ZIP entry')
+        except (zipfile.BadZipFile, ValueError) as exc:
+            raise HTTPException(422, 'Invalid DOCX archive.') from exc
+        ext = '.docx'
+    key = secrets.token_hex(24) + ext
     root = root_dir()
     fd = os.open(root / key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
@@ -97,7 +113,9 @@ def create_file(contents: bytes) -> tuple[str, str, int]:
 
 
 def read_path(key: str, checksum: str) -> Path:
-    if not (len(key) == 53 and key.endswith('.docx') and all(c in '0123456789abcdef' for c in key[:-5])):
+    valid_docx = len(key) == 53 and key.endswith('.docx') and all(c in '0123456789abcdef' for c in key[:-5])
+    valid_pdf = len(key) == 52 and key.endswith('.pdf') and all(c in '0123456789abcdef' for c in key[:-4])
+    if not (valid_docx or valid_pdf):
         raise HTTPException(404, 'Resource file not found.')
     path = root_dir() / key
     if not path.is_file() or path.is_symlink():

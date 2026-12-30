@@ -37,14 +37,18 @@ async function handler(request: NextRequest, { params }: Params) {
   const headers = new Headers({ Authorization: `Bearer ${token}` })
   const contentType = request.headers.get('content-type')
   if (contentType) headers.set('Content-Type', contentType)
-  // The FastAPI endpoint expects raw DOCX bytes, not multipart/form-data.
-  if ((upload || replace) && contentType && !contentType.toLowerCase().startsWith(
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  )) {
-    return NextResponse.json({ detail: 'Expected DOCX content type' }, { status: 415 })
+  // The FastAPI endpoint expects raw PDF or DOCX bytes, not multipart/form-data.
+  const ct = (contentType ?? '').toLowerCase()
+  const validUploadType =
+    !contentType ||
+    ct.startsWith('application/pdf') ||
+    ct.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document') ||
+    ct.startsWith('application/octet-stream')
+  if ((upload || replace) && !validUploadType) {
+    return NextResponse.json({ detail: 'Expected PDF or DOCX content type' }, { status: 415 })
   }
   if ((upload || replace) && Number(request.headers.get('content-length') ?? 0) > 15 * 1024 * 1024) {
-    return NextResponse.json({ detail: 'DOCX exceeds 15 MiB' }, { status: 413 })
+    return NextResponse.json({ detail: 'File exceeds 15 MiB' }, { status: 413 })
   }
   try {
     let body: ArrayBuffer | undefined
@@ -61,7 +65,7 @@ async function handler(request: NextRequest, { params }: Params) {
           total += value.byteLength
           if (total > 15 * 1024 * 1024) {
             await reader.cancel()
-            return NextResponse.json({ detail: 'DOCX exceeds 15 MiB' }, { status: 413 })
+            return NextResponse.json({ detail: 'File exceeds 15 MiB' }, { status: 413 })
           }
           chunks.push(value)
         }

@@ -72,7 +72,7 @@ export function ProtectedLearningLibrary({
   return <Card>
     <CardHeader>
       <CardTitle>Learning materials by curriculum module</CardTitle>
-      <p className="text-sm text-muted-foreground">Protected DOCX documents are available only to eligible participants. Cohort links and references are shown separately within each module.</p>
+      <p className="text-sm text-muted-foreground">Protected PDF and DOCX documents are available only to eligible participants. Cohort links and references are shown separately within each module.</p>
     </CardHeader>
     <CardContent className="space-y-5">
       {(fetchError || downloadError) && <p role="alert" className="text-sm text-destructive">{fetchError || downloadError}</p>}
@@ -83,8 +83,8 @@ export function ProtectedLearningLibrary({
         <h3 className="font-semibold">{group.title}</h3>
         <div className="mt-3 space-y-3">
           {group.documents.map(item => <div key={`document-${item.id}`} className="flex flex-wrap items-start justify-between gap-3 rounded-md border p-3">
-            <div className="min-w-0"><p className="text-xs font-medium uppercase text-muted-foreground">Protected DOCX · Revision {item.file_revision ?? 1}</p><strong className="block break-words">{item.title}</strong><p className="mt-1 text-xs text-muted-foreground">{item.original_filename} · {(item.size_bytes / 1024).toFixed(0)} KiB</p></div>
-            <Button variant="outline" size="sm" onClick={() => void download(item)}>Download DOCX</Button>
+            <div className="min-w-0"><p className="text-xs font-medium uppercase text-muted-foreground">Protected {/\.pdf$/i.test(item.original_filename) ? 'PDF' : 'DOCX'} · Revision {item.file_revision ?? 1}</p><strong className="block break-words">{item.title}</strong><p className="mt-1 text-xs text-muted-foreground">{item.original_filename} · {(item.size_bytes / 1024).toFixed(0)} KiB</p></div>
+            <Button variant="outline" size="sm" onClick={() => void download(item)}>Download {/\.pdf$/i.test(item.original_filename) ? 'PDF' : 'DOCX'}</Button>
           </div>)}
           {group.links.map(item => {
             const href = safeExternalLink(item.url)

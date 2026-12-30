@@ -18,7 +18,7 @@ from app.models.rdp import RDPCohort, RDPEnrollment
 from app.models.rdp_programmes import RDPProgrammeVersion
 from app.models.rdp_curriculum import RDPCurriculumModule
 from app.models.rdp_learning_resources import RDPLearningResource, RDPLearningResourceRevision, RDPLearningResourceAudit
-from app.services.rdp_protected_files import create_file, read_path, MIME_DOCX, MAX_BYTES, root_dir
+from app.services.rdp_protected_files import create_file, read_path, mime_for_key, MAX_BYTES, root_dir
 
 router = APIRouter(prefix='/rdp/learning-resources', tags=['learning-resources'])
 Db = Annotated[AsyncSession, Depends(get_db)]
@@ -31,7 +31,7 @@ class ResourceMetadata(BaseModel):
     resource_code: str = Field(min_length=3, max_length=100, pattern=r'^[a-z0-9][a-z0-9_-]*$')
     title: str = Field(min_length=3, max_length=255)
     audience: str = Field(pattern=r'^(participant|staff)$')
-    original_filename: str = Field(min_length=5, max_length=255, pattern=r'^[^/\\\x00-\x1f]+\.docx$')
+    original_filename: str = Field(min_length=5, max_length=255, pattern=r'^[^/\\\x00-\x1f]+\.(docx|pdf)$')
 
 class PublishRequest(BaseModel):
     is_published: bool
@@ -69,7 +69,7 @@ async def admin_upload(
         RDPLearningResource.programme_version_id == version.id,
         RDPLearningResource.resource_code == payload.resource_code))).scalar_one_or_none()
     if existing: raise HTTPException(409, 'Resource code already exists in this version.')
-    key, checksum, length = create_file(content)
+    key, checksum, length = create_file(content, payload.original_filename)
     obj = RDPLearningResource(programme_version_id=version.id, module_id=module.id,
         resource_code=payload.resource_code, title=payload.title, audience=payload.audience,
         original_filename=payload.original_filename, storage_key=key,
@@ -113,7 +113,7 @@ async def admin_publish(resource_id: int, payload: PublishRequest, db: Db, admin
 async def admin_download(resource_id: int, db: Db, admin: Admin):
     r = await db.get(RDPLearningResource, resource_id)
     if not r: raise HTTPException(404, 'Resource not found.')
-    return FileResponse(read_path(r.storage_key, r.sha256), media_type=MIME_DOCX,
+    return FileResponse(read_path(r.storage_key, r.sha256), media_type=mime_for_key(r.storage_key),
                         filename=r.original_filename, headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options':'nosniff'})
 
 async def enrolled_for_version(db: AsyncSession, user_id: int, version_id: int) -> bool:
@@ -143,7 +143,7 @@ async def participant_download(resource_id: int, db: Db, participant: Participan
         raise HTTPException(404, 'Resource not found.')
     if not await enrolled_for_version(db, participant.id, r.programme_version_id):
         raise HTTPException(404, 'Resource not found.')
-    return FileResponse(read_path(r.storage_key, r.sha256), media_type=MIME_DOCX,
+    return FileResponse(read_path(r.storage_key, r.sha256), media_type=mime_for_key(r.storage_key),
                         filename=r.original_filename, headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options':'nosniff'})
 
 
@@ -170,7 +170,7 @@ async def _consume_docx(request: Request) -> bytes:
             raise HTTPException(413, 'File exceeds maximum size.')
         buffer.extend(chunk)
     if not buffer:
-        raise HTTPException(422, 'Empty DOCX file.')
+        raise HTTPException(422, 'Empty file.')
     return bytes(buffer)
 
 
@@ -219,7 +219,7 @@ async def admin_replace(resource_id: int, request: Request, db: Db, admin: Admin
         original_filename=original_filename,
     )).original_filename
     content = await _consume_docx(request)
-    key, checksum, length = create_file(content)
+    key, checksum, length = create_file(content, filename)
     try:
         previous = RDPLearningResourceRevision(
             resource_id=r.id, revision_number=r.file_revision,
@@ -270,5 +270,5 @@ async def admin_download_revision(resource_id: int, revision_number: int, db: Db
         RDPLearningResourceRevision.revision_number == revision_number
     ))).scalar_one_or_none()
     if v is None: raise HTTPException(404, 'Revision not found.')
-    return FileResponse(read_path(v.storage_key,v.sha256),media_type=MIME_DOCX,
+    return FileResponse(read_path(v.storage_key,v.sha256),media_type=mime_for_key(v.storage_key),
         filename=v.original_filename,headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
