@@ -149,7 +149,7 @@ def _resource_meta(r: RDPLearningResource) -> dict:
 
 
 async def _send_lecturer_invite(user: User, cohort_label: str, module_titles: list[str]) -> tuple[str, bool]:
-    token = create_password_reset_token(subject=user.email)
+    token = create_password_reset_token(user.email)
     base_url = settings.FRONTEND_URL.rstrip("/")
     invite_url = f"{base_url}/set-password?token={token}"
     login_url = f"{base_url}/lecturer/login"
@@ -386,7 +386,7 @@ async def admin_assign_guest_lecturer(payload: AssignGuestLecturerIn, db: Db, ad
     if payload.send_invite_email and refreshed_user is not None:
         invite_url, email_sent = await _send_lecturer_invite(refreshed_user, cohort_label, module_titles)
     else:
-        token = create_password_reset_token(subject=user_email)
+        token = create_password_reset_token(user_email)
         invite_url = f"{settings.FRONTEND_URL.rstrip('/')}/set-password?token={token}"
 
     now = datetime.utcnow()

@@ -41,7 +41,7 @@ def create_access_token(
     expires_delta: timedelta | None = None,
 ) -> str:
     """Create a signed, purpose-bound JWT access token."""
-    if token_type not in {"admin_access", "student_access", "rdp_access"}:
+    if token_type not in {"admin_access", "student_access", "rdp_access", "lecturer_access"}:
         raise ValueError("Unsupported access-token type")
     return create_token(
         subject=subject,
