@@ -45,6 +45,12 @@ export async function setResourcePublished(id: number, is_published: boolean) {
     body: JSON.stringify({ is_published }),
   }))
 }
+export async function fetchResourceBytes(id: number, audience: 'admin' | 'mine'): Promise<ArrayBuffer> {
+  const response = await fetch(`${base}/${audience}/${id}/download`, { cache: 'no-store' })
+  if (!response.ok) throw await apiErrorFromResponse(response)
+  return response.arrayBuffer()
+}
+
 export async function downloadResource(id: number, audience: 'admin' | 'mine', filename: string) {
   const response = await fetch(`${base}/${audience}/${id}/download`, { cache: 'no-store' })
   if (!response.ok) throw await apiErrorFromResponse(response)

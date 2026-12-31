@@ -81,7 +81,14 @@ export default function RDPPortalPage(){
   setCheck(data.checkins.find(x=>x.month_number===selectedMonth)??{})
 }}>{Array.from({length:checkinLimit},(_,i)=><option key={i+1} value={i+1}>Month {i+1}</option>)}</select></div><p className="text-sm text-muted-foreground">Record your work, challenges and mentoring needs. Save a draft or submit when ready.</p></CardHeader><CardContent className="space-y-4">{checkFields.map(([k,l])=><div key={k}><Label htmlFor={`check-${k}`}>{l}</Label><Textarea id={`check-${k}`} rows={3} className="mt-2" value={String(check[k]??'')} onChange={e=>setCheck(x=>({...x,[k]:e.target.value}))}/></div>)}{check.mentor_feedback&&<div className="rounded-md border border-primary/20 bg-primary/5 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Mentor feedback</p><p className="mt-2 whitespace-pre-wrap text-sm">{check.mentor_feedback}</p></div>}<div className="flex flex-wrap gap-3"><Button variant="outline" onClick={()=>saveCheck(false)}>Save draft</Button><Button onClick={()=>saveCheck(true)}>Submit check-in</Button></div></CardContent></Card>}
   {section==='resources'&&<div className="space-y-5">
-    <ProtectedLearningLibrary versionId={catalogue?.version?.id??null} modules={catalogue?.modules??[]} cohortResources={data.resources}/>
+    <ProtectedLearningLibrary
+      versionId={catalogue?.version?.id??null}
+      modules={catalogue?.modules??[]}
+      cohortResources={data.resources}
+      enrollmentId={data.enrollment.id}
+      participantName={data.enrollment.full_name}
+      participantEmail={data.enrollment.email}
+    />
     <Card><CardHeader><CardTitle>Upcoming programme events</CardTitle></CardHeader><CardContent className="space-y-3">
       {data.upcoming_events.length ? data.upcoming_events.map(e => <div key={e.id} className="rounded-md border p-3"><p className="font-medium">{e.title}</p><p className="mt-1 text-xs text-muted-foreground">{formatRdpEventTime(e.starts_at)} · {e.delivery_mode??e.event_type}</p>{e.description&&<p className="mt-2 text-sm text-muted-foreground">{e.description}</p>}{e.meeting_url&&<a href={e.meeting_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-primary underline">Open meeting link</a>}</div>) : <p className="text-sm text-muted-foreground">No upcoming events published.</p>}
     </CardContent></Card>
