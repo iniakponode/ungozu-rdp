@@ -55,6 +55,8 @@ export function ProtectedPdfReader({
   enrollmentId,
   onClose,
   onCachedOffline,
+  fetchBytes,
+  watermarkRole,
 }: {
   resource: LearningResource
   participantName: string
@@ -62,6 +64,8 @@ export function ProtectedPdfReader({
   enrollmentId: number | null
   onClose: () => void
   onCachedOffline?: (resourceId: number) => void
+  fetchBytes?: (resourceId: number) => Promise<ArrayBuffer>
+  watermarkRole?: string
 }) {
   const userKey = (participantEmail || participantName || 'participant').toLowerCase()
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -98,9 +102,10 @@ export function ProtectedPdfReader({
   }, [])
 
   const watermarkText = useMemo(() => {
+    const rolePart = watermarkRole ? `${watermarkRole} · ` : ''
     const idPart = enrollmentId ? ` · Enrolment #${enrollmentId}` : ''
-    return `CONFIDENTIAL · ${participantName || 'Participant'} (${participantEmail || 'Verified'})${idPart} · ${openedStamp} · Ungozu R & D`
-  }, [participantName, participantEmail, enrollmentId, openedStamp])
+    return `CONFIDENTIAL · ${rolePart}${participantName || 'Participant'} (${participantEmail || 'Verified'})${idPart} · ${openedStamp} · Ungozu R & D`
+  }, [watermarkRole, participantName, participantEmail, enrollmentId, openedStamp])
 
   // Load saved annotations + PDF bytes (offline-first via IndexedDB, then authenticated network)
   useEffect(() => {
@@ -121,7 +126,9 @@ export function ProtectedPdfReader({
           bytes = cached.bytes.slice(0)
           setOfflineSource('cached')
         } else {
-          const downloaded = await fetchResourceBytes(resource.id, 'mine')
+          const downloaded = fetchBytes
+            ? await fetchBytes(resource.id)
+            : await fetchResourceBytes(resource.id, 'mine')
           bytes = downloaded.slice(0)
           setOfflineSource('network')
           await saveCachedPdf({

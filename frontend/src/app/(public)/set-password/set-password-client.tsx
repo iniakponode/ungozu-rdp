@@ -41,15 +41,20 @@ export default function SetPasswordClient({ token }: { token: string }) {
     <div className="mx-auto max-w-xl px-4 py-16 sm:px-6">
       <Card>
         <CardHeader>
-          <CardTitle>{done ? 'Password updated' : 'Set participant portal password'}</CardTitle>
+          <CardTitle>{done ? 'Password updated' : 'Set your portal password'}</CardTitle>
         </CardHeader>
         <CardContent>
           {done ? (
             <div className="space-y-4 text-sm text-muted-foreground">
               <p>Your password has been set successfully.</p>
-              <Button asChild>
-                <Link href="/login">Sign in to the participant portal</Link>
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild>
+                  <Link href="/login">Participant portal sign in</Link>
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link href="/lecturer/login">Guest lecturer portal sign in</Link>
+                </Button>
+              </div>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4">

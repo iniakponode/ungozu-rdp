@@ -17,3 +17,4 @@ from app.models.rdp_fee_quotes import RDPFeeQuote, RDPFeeQuoteInstallment
 
 __all__ = [name for name in globals() if name.startswith('RDP') or name == 'User']
 from app.models.rdp_completion import RDPAssessmentCriterion, RDPAssessmentEvaluation, RDPCompletionDecision, RDPCertificate, RDPCurriculumProgress
+from app.models.rdp_lecturers import RDPGuestLecturerAssignment

@@ -91,12 +91,15 @@ export default function LoginPage() {
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
-          <div className="mt-5 border-t border-border pt-4">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <button onClick={reset} className="text-sm text-primary hover:underline">
               Forgot your password?
             </button>
-            {resetMsg && <p className="mt-2 text-xs text-muted-foreground">{resetMsg}</p>}
+            <a href="/lecturer/login" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+              Guest lecturer sign in →
+            </a>
           </div>
+          {resetMsg && <p className="mt-2 text-xs text-muted-foreground">{resetMsg}</p>}
         </CardContent>
       </Card>
     </div>
