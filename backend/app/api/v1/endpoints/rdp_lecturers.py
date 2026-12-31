@@ -358,27 +358,45 @@ async def admin_assign_guest_lecturer(payload: AssignGuestLecturerIn, db: Db, ad
             existing.assigned_by_user_id = admin.id
             created_or_updated.append(existing)
 
+    # Snapshot values BEFORE commit so AsyncSession expiration never triggers lazy loads.
+    user_id = user.id
+    user_email = user.email
+    user_full_name = user.full_name or user.email
+    cohort_label = cohort.label
+    module_titles = [
+        f"Module {m.sequence_number}: {m.title}"
+        for m in sorted(modules, key=lambda x: x.sequence_number)
+    ]
+
+    await db.flush()
+    assignment_ids = [a.id for a in created_or_updated]
     await db.commit()
-    for a in created_or_updated:
-        await db.refresh(a)
+
+    refreshed_assignments = (
+        await db.execute(
+            select(RDPGuestLecturerAssignment).where(
+                RDPGuestLecturerAssignment.id.in_(assignment_ids)
+            )
+        )
+    ).scalars().all()
+    refreshed_user = await db.get(User, user_id)
 
     invite_url = ""
     email_sent = False
-    if payload.send_invite_email:
-        module_titles = [f"Module {m.sequence_number}: {m.title}" for m in sorted(modules, key=lambda x: x.sequence_number)]
-        invite_url, email_sent = await _send_lecturer_invite(user, cohort.label, module_titles)
+    if payload.send_invite_email and refreshed_user is not None:
+        invite_url, email_sent = await _send_lecturer_invite(refreshed_user, cohort_label, module_titles)
     else:
-        token = create_password_reset_token(subject=user.email)
+        token = create_password_reset_token(subject=user_email)
         invite_url = f"{settings.FRONTEND_URL.rstrip('/')}/set-password?token={token}"
 
     now = datetime.utcnow()
     return {
-        "user_id": user.id,
-        "full_name": user.full_name,
-        "email": user.email,
+        "user_id": user_id,
+        "full_name": user_full_name,
+        "email": user_email,
         "invite_url": invite_url,
         "email_sent": email_sent,
-        "assignments": [_serialize_assignment(a, now) for a in created_or_updated],
+        "assignments": [_serialize_assignment(a, now) for a in refreshed_assignments],
     }
 
 
@@ -404,8 +422,12 @@ async def admin_update_assignment(assignment_id: int, payload: UpdateAssignmentI
     if payload.notes is not None:
         assignment.notes = payload.notes.strip() or None
     await db.commit()
-    await db.refresh(assignment)
-    return _serialize_assignment(assignment, datetime.utcnow())
+    refreshed = (
+        await db.execute(
+            select(RDPGuestLecturerAssignment).where(RDPGuestLecturerAssignment.id == assignment_id)
+        )
+    ).scalar_one()
+    return _serialize_assignment(refreshed, datetime.utcnow())
 
 
 @router.delete("/admin/lecturers/assignments/{assignment_id}", status_code=204)
@@ -448,7 +470,7 @@ async def admin_set_lecturer_status(user_id: int, payload: LecturerStatusIn, db:
         raise HTTPException(409, "Cannot modify administrator account status from Guest Lecturers.")
     user.is_active = payload.is_active
     await db.commit()
-    return {"user_id": user.id, "is_active": user.is_active}
+    return {"user_id": user_id, "is_active": payload.is_active}
 
 
 # ---------------------------------------------------------------------------
